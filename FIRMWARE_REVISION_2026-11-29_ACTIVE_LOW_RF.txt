@@ -1,0 +1,57 @@
+24S SmartHub Firmware Revision — 29 November 2026
+
+Revision basis
+==============
+Built from the 22 November control-interface source revision, reviewed against the
+29 November uploaded top-level schematic, Logic_Control sheet and generated netlist.
+
+Firmware changes in this revision
+==================================
+1. RF polarity now matches the selected SN74LVC2G14DBV dual Schmitt inverter.
+   - HIRK2 O/P1 (receiver active-high) passes through U1 channel 1.
+   - U1 output at ESP32-S3 GPIO5 is active-LOW and requests ON.
+   - HIRK2 O/P2 (receiver active-high) passes through U1 channel 2.
+   - U1 output at ESP32-S3 GPIO11 is active-LOW and requests OFF.
+   - Firmware uses debounced active-LOW assertion detection. Button release is
+     not interpreted as a command. OFF retains priority when both commands overlap.
+   - RF GPIO inputs use internal pull-ups to hold the inactive HIGH level if needed.
+
+2. Physical selector GPIO14 remains:
+   - LOW = 50% PWM at 20 kHz.
+   - HIGH = 100% continuous gate command.
+   - The reviewed netlist includes R32=10 kOhm from MODE to GND and C48=100 nF
+     from MODE to GND. Firmware retains GPIO pull-down as an additional fallback.
+
+3. Third-Wire GPIO47 remains ON/OFF only (HIGH requests ON, LOW requests OFF on
+   debounced transitions). It does not select 50% or 100% mode.
+
+4. App/MQTT commands remain ON/OFF requests only. The physical selector is the
+   only source that chooses the 50% or 100% output command.
+
+Hardware conditions visible in the supplied 29 November netlist
+===============================================================
+These are PCB integration items, not firmware changes:
+- J8 is currently assigned a male PinHeader_1x15 footprint. The requested plug-in
+  receiver interface needs a compatible 1x15 female socket footprint; verify pin
+  numbering/orientation against HIRK2-4RD before fabrication.
+- J8 receiver pins 8 and 9 are currently marked no-connect. For momentary HIRK2
+  outputs, connect Link2 (module pin 8) to GND and leave Link1 (module pin 9) open.
+  Otherwise the receiver output mode will not match the firmware's one-command-
+  per-button-press assumption.
+- J8 antenna pin 3 is currently no-connect; provide the antenna connection/pad.
+- The RF_OUT1/RF_OUT2 nets run directly from the socket to U1 inputs. Add a 100 kOhm
+  pull-down on each raw receiver output / inverter input so the inverter inputs
+  have a defined state while the removable receiver module is absent.
+- C48 is 100 nF but its current netlist footprint is Resistor_SMD:R_0201_0603Metric.
+  Change it to an appropriate capacitor footprint (for example C_0603_1608Metric).
+- J10 is described as a screw-terminal symbol but has a JST_EH_B3B-EH-A footprint.
+  Align the schematic symbol, BOM and intended physical connector.
+
+Build / validation status
+=========================
+This package contains source only. The PlatformIO / ESP-IDF toolchain was not
+available in the editing environment, so no complete target build or firmware.bin
+was produced. Run `pio run` in the configured PlatformIO environment before flashing.
+The archive does not modify the KiCad schematic, PCB, BOM, CPL or Gerbers. RF mode
+configuration, RF command operation, selector behavior, duty waveform and complete
+protection behavior require hardware validation on the assembled board.

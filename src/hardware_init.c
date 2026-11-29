@@ -41,6 +41,33 @@ static esp_err_t init_gpio(void)
     err = gpio_config(&third_wire_cfg);
     if (err != ESP_OK) return err;
 
+    /* Maintained 50% / 100% selector: LOW selects 50%, HIGH selects 100%.
+     * The supplied schematic has R32=10k from MODE/GPIO14 to GND and C48
+     * from MODE to GND. Keep the internal pull-down enabled as a backup. */
+    gpio_config_t selector_cfg = {
+        .pin_bit_mask = (1ULL << PIN_POWER_SELECTOR),
+        .mode         = GPIO_MODE_INPUT,
+        .pull_up_en   = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_ENABLE,
+        .intr_type    = GPIO_INTR_DISABLE,
+    };
+    err = gpio_config(&selector_cfg);
+    if (err != ESP_OK) return err;
+
+    /* The PCB uses SN74LVC2G14 dual Schmitt INVERTER powered from 3.3 V.
+     * HIRK2 O/P1/O/P2 are active-high at the receiver, so the MCU sees
+     * active-LOW commands at GPIO5/GPIO11. Pull-ups establish the inactive
+     * HIGH state if the buffer output is temporarily high-impedance. */
+    gpio_config_t rf_cfg = {
+        .pin_bit_mask = (1ULL << PIN_RF_ON) | (1ULL << PIN_RF_OFF),
+        .mode         = GPIO_MODE_INPUT,
+        .pull_up_en   = GPIO_PULLUP_ENABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type    = GPIO_INTR_DISABLE,
+    };
+    err = gpio_config(&rf_cfg);
+    if (err != ESP_OK) return err;
+
     gpio_config_t fault_cfg = {
         .pin_bit_mask = (1ULL << PIN_FAULT_N),
         .mode         = GPIO_MODE_INPUT,

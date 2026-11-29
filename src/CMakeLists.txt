@@ -6,6 +6,7 @@ idf_component_register(
         "ltc6811.c"
         "scp_recovery.c"
         "third_wire.c"
+        "rf_remote.c"
         "pwm_mode.c"
         "subsystems.c"
         "ina240.c"

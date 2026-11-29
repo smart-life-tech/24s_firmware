@@ -233,14 +233,19 @@ static void publish_telemetry(void)
     const char *gate_str =
         snap.gate_state == GATE_FULL_POWER ? "FULL_POWER" :
         snap.gate_state == GATE_PWM ? "PWM_50" : "OFF";
+    const char *power_mode_str = !snap.power_selector_valid ? "UNKNOWN" :
+        snap.power_selector_50pct ? "50_PERCENT" : "100_PERCENT";
+    uint32_t selected_power_duty = !snap.power_selector_valid ? 0U :
+        snap.power_selector_50pct ? 50U : 100U;
 
-    char payload[640];
+    char payload[768];
     snprintf(payload, sizeof(payload),
         "{\"device_id\":\"%s\",\"timestamp\":%lu,"
         "\"pack_voltage_mv\":%lu,\"pack_current_ma\":%ld,"
         "\"soc_percent\":%.1f,\"temp_avg_c\":%.1f,"
         "\"temp_sensors_c\":[%.1f,%.1f,%.1f,%.1f],"
         "\"gate_state\":\"%s\",\"pwm_duty_percent\":%lu,"
+        "\"power_mode\":\"%s\",\"selected_power_duty_percent\":%lu,"
         "\"fault_active\":%s,\"retry_count\":%lu,\"wifi_rssi\":%d,"
         "\"chemistry\":\"%s\"}",
         g_device_id, (unsigned long)time(NULL),
@@ -249,6 +254,7 @@ static void publish_telemetry(void)
         snap.temp_sensors_c[0], snap.temp_sensors_c[1],
         snap.temp_sensors_c[2], snap.temp_sensors_c[3],
         gate_str, (unsigned long)snap.pwm_duty_pct,
+        power_mode_str, (unsigned long)selected_power_duty,
         snap.fault_active ? "true" : "false",
         (unsigned long)snap.retry_count, snap.wifi_rssi,
         chemistry_name(snap.chemistry));

@@ -58,14 +58,14 @@ Use **CP2102**, **CH340**, or **FTDI FT232** adapter at 115200 baud.
 This package is intended to be built and flashed via PlatformIO using the ESP-IDF framework. This is the supported workflow for the supplied project layout.
 
 ```bash
-cd 24s_firmware
+cd firmware_24s
 platformio run
 platformio run --target upload
 platformio device monitor
 ```
 
 ### PlatformIO build outputs
-The project has been verified and a firmware binary was generated successfully. The produced binary is available at `firmware.bin` in the project root, and PlatformIO also places builds under `.pio/build/<environment>/firmware.bin`. The project uses the custom partition table at [partitions.csv](partitions.csv).
+This archive contains the revised firmware source and PlatformIO project configuration only. It does not contain a compiled application `firmware.bin`. The PlatformIO / ESP-IDF build was not run for this revision, so the source must be built with `pio run` and any build errors resolved before flashing. Successful source packaging is not evidence of a successful firmware build. The project uses the custom partition table at [partitions.csv](partitions.csv).
 
 > The raw `idf.py` flow is not the preferred path for this package because the project is organized as a PlatformIO ESP-IDF project, not a raw `main/` ESP-IDF app tree.
 
@@ -190,6 +190,8 @@ mosquitto_pub -h localhost -t "hub/24S-HUB-001/cmd/config" \
   "temp_sensors_c": [31.2, 29.8, 30.5, 30.1],
   "gate_state": "PWM_50",
   "pwm_duty_percent": 50,
+  "power_mode": "50_PERCENT",
+  "selected_power_duty_percent": 50,
   "fault_active": false,
   "retry_count": 0,
   "wifi_rssi": -62
@@ -213,7 +215,8 @@ mosquitto_pub -h localhost -t "hub/24S-HUB-001/cmd/config" \
 │   ├── hardware_init.c     ← GPIO, LEDC, SPI, ADC init
 │   ├── ltc6811.c           ← LTC6811 isoSPI driver + cell monitoring task
 │   ├── scp_recovery.c      ← Hardware SCP + recovery state machine
-│   ├── third_wire.c        ← GPIO47 trigger input + GPIO4 gate arbitration
+│   ├── third_wire.c        ← GPIO47 ON/OFF, GPIO14 mode selector + gate arbitration
+│   ├── rf_remote.c         ← HIRK2 O/P1/O/P2 inputs on GPIO5/GPIO11
 │   ├── pwm_mode.c          ← LEDC PWM helpers (20kHz, 11-bit)
 │   ├── black_box.c         ← Offline bounded logger with explicit full-buffer reset policy
 │   ├── mqtt_telemetry.c    ← Bidirectional MQTT JSON telemetry
@@ -222,65 +225,50 @@ mosquitto_pub -h localhost -t "hub/24S-HUB-001/cmd/config" \
 └── FLASHING_GUIDE.md       ← Build and flash instructions
 ```
 
-### Third-Wire trigger and output activation
+### Third-Wire, physical selector and RF remote control
 
-J9 pin 1 is the Third-Wire signal and pin 2 is the `-VIN` return. Firmware
-configures GPIO47 as a pulled-down input with 200 ms debounce. GPIO47 is a
-trigger input only: it is not used to select 50% or 100% output power.
-The PCB has no separate master-switch GPIO; GPIO47 is treated as an ON/OFF
-command gate and must not change the PWM duty or power mode.
+The current firmware control interface uses these GPIO assignments:
 
-The main output defaults OFF at boot/reset and does not restore a saved ON
-state. A fresh MQTT/app ON command enables the output; OFF disables it
-regardless of the GPIO47 state. PWM commands are treated as enable requests
-(any nonzero duty) or OFF (zero duty); the requested duty does not override
-the trigger. ON requests are rejected while a fault is active.
-Fault/protection shutdown always takes priority. RF remote control is not
-implemented in this firmware package.
-Retained MQTT gate/PWM enable commands are ignored so a broker-stored ON state
-cannot energize the output after reconnect or reset; retained OFF remains safe.
+| Signal | GPIO | Function |
+|---|---:|---|
+| Third-Wire | GPIO47 | Debounced ON/OFF input; HIGH transition requests ON, LOW transition requests OFF |
+| Physical selector | GPIO14 | LOW selects 50% PWM; HIGH selects 100% continuous output |
+| HIRK2 O/P1 | GPIO5 | RF remote button 1: ON |
+| HIRK2 O/P2 | GPIO11 | RF remote button 2: OFF |
+| Main gate control | GPIO4 | 20 kHz PWM or continuous HIGH |
 
-An open GPIO47 input reads LOW through its pull-down and therefore indicates an
-inactive trigger, but it does not enable the output. A fresh activation
-command is still required.
+The physical selector is a maintained SPDT logic input. Its common connects to GPIO14; the two throws connect to GND and 3.3 V. LOW selects 50% PWM and HIGH selects 100%. The supplied schematic includes R32=10 kΩ from MODE to GND and C48=100 nF to GND; firmware also enables the GPIO pull-down. The firmware applies 50 ms debounce. The selector does not carry battery/output current.
 
-GPIO47 is a 3.3 V logic input, not a `-VIN`-tolerant pin. Verify the J9 input
-conditioning, return reference, and fault protection in the schematic before
-connecting an external Third-Wire source or manufacturing the board.
+The RF interface expects the RF Solutions HIRK2-4RD 433.92 MHz AM through-hole receiver, paired with the FOBLOQA-4T2 transmitter. HIRK2 O/P1 is module pin 12 and O/P2 is pin 15. They must feed GPIO5 and GPIO11 through the 3.3 V-powered SN74LVC2G14 dual Schmitt inverter; do not connect the receiver's 5 V-domain outputs directly to ESP32-S3 GPIOs. Power the module from regulated 5 V at pins 1 and 6, ground pin 2, antenna pin 3. Link1 (pin 9) remains open and Link2 (pin 8) is grounded for momentary outputs. Learn the approved transmitter using the receiver's on-board learn switch. KEELOQ code-hopping verification and pairing storage are handled by the receiver; the MCU firmware consumes the inverted active-LOW outputs at GPIO5/GPIO11.
+
+After the SN74LVC2G14 inversion, a falling edge to LOW on GPIO5 requests ON and a falling edge to LOW on GPIO11 requests OFF. Inputs are sampled and debounced for 40 ms. A release is not a second command, and OFF has priority if both outputs are active simultaneously. The firmware baselines their state at boot so a button held during reset cannot automatically enable the output.
+
+Third-Wire is a maintained ON/OFF input: after startup baselining, a debounced transition HIGH requests ON and a transition LOW requests OFF. The boot-time level is not treated as a new command. App/MQTT `cmd/gate` ON/OFF commands use the same request state. The legacy `cmd/pwm` topic remains compatible: zero means OFF and non-zero means ON; it does not select power level.
+
+The output defaults OFF after boot/reset. Fresh post-baseline commands are required before activation. Fault/protection shutdown always takes priority. The physical selector affects the waveform only; it never requests ON or OFF.
+
+The 50% setting is a 20 kHz gate PWM command (25 µs nominal ON time in a 50 µs period). It does not guarantee half the voltage or power for arbitrary loads. Confirm the waveform and actual load response with the intended application on assembled hardware.
+
+GPIO47 is a 3.3 V logic input, not a `-VIN`-tolerant pin. Verify J9 input conditioning and return reference against the schematic before connecting an external Third-Wire source.
 
 ---
 
-## 9. DELIVERED REVISION EXCLUSIONS (NOT IMPLEMENTED)
+## 9. DELIVERED REVISION — NEW CONTROL INTERFACES AND VALIDATION
 
-The delivered firmware revision is the generated firmware package for the current
-PCB reconciliation and is not a complete hardware-qualified implementation of the
-full product requirement set. The following elements are explicitly not included
-in this delivered revision:
-
-| Requirement / feature | Status in delivered revision | Notes |
+| Requirement / feature | Source revision status | Hardware/validation note |
 |---|---|---|
-| Separate 50% / 100% master-switch function | ❌ Not implemented | The final revision uses GPIO47 as a 3.3 V ON/OFF trigger only; it does not select 50% or 100% output power and does not provide a distinct master-switch level selection. |
-| RF remote / RF command path | ❌ Excluded | RF support is absent from this firmware package. No RF command path was available to integrate or verify. |
-| Separate master-switch GPIO on PCB | ❌ Not present in this firmware logic | The PCB has no separate master-switch GPIO. GPIO47 remains the ON/OFF gate and cannot set power mode. |
-| Hardware protection comparator / trip values | ❌ Not covered by firmware package | Firmware thresholds are software limits only and are not a substitute for the release schematic/BOM or the actual hardware comparator trip behavior. |
-| Full hardware validation of comparator and output-switch behavior | ❌ Pending assembled-board checks | Actual trip level, 93 V cutoff behavior, current capability, thermal performance, and switching verification remain hardware-dependent. |
+| 50% / 100% physical selector | Implemented in firmware on GPIO14 | PCB must route GPIO14 and the maintained SPDT selector connector. |
+| Third-Wire ON/OFF trigger | Implemented on GPIO47 | HIGH transition requests ON; LOW transition requests OFF after startup baseline. |
+| HIRK2 RF remote ON/OFF | Implemented on GPIO5/GPIO11 | PCB must include the HIRK2-4RD 1x15 female socket, 5 V receiver supply and SN74LVC2G14 5 V-tolerant inverter powered at 3.3 V. |
+| App/MQTT ON/OFF | Implemented | Retained enable commands remain blocked; PWM topic is ON/OFF compatibility only. |
+| Hardware protection comparator / trip values | Not covered by firmware | Use the release schematic/BOM and verify actual hardware trip behavior. |
+| Full hardware validation of output switching | Pending | Actual trip level, 93 V cutoff, current, thermal response, RF range and intended-load behavior require assembled-board checks. |
 
-The key practical point for the delivered build is that the output does not
-automatically implement a separate 50%/100% master-switch function. In this
-revision, the trigger input is simply an enable gate: it can gate ON/OFF, but it
-cannot choose a different power mode or output level. The RF exclusion and the
-absence of a separate master-switch GPIO are therefore both part of the current
-delivery scope and should be treated as explicit differences from any fuller
-product requirement set.
+The firmware source has been revised for the selector and HIRK2 receiver signals. This source archive does not itself update the KiCad project, PCB, BOM or Gerbers. Do not flash it to an unchanged board unless the new GPIO routing and receiver interface already exist and have been verified. In particular, the current netlist still has J8 pin 8 (Link2), pin 9 (Link1) and pin 3 (antenna) as no-connect; momentary operation requires Link2 grounded, Link1 open, and an antenna connection.
 
-### Final delivered package status
+### Current source package status
 
-This revision is the generated firmware delivery package for the current board
-state, represented by the built binary in the project root and the packaged
-release bundle (`firmware_24s.zip` / generated firmware outputs from PlatformIO).
-It is valid as a firmware handoff and build artifact, but it is not a full
-hardware-qualified final product package until the assembled PCB checks below
-have been completed.
+This package contains the updated firmware source and project configuration. It does not include a new `firmware.bin`: a PlatformIO / ESP-IDF toolchain was not available in the editing environment, so this revision was not compiled here. Run `pio run` and resolve any toolchain/build errors before flashing. This source package is not a hardware-qualified product release; the assembled-board checks below remain required.
 
 ### Remaining checks that require assembled hardware
 
@@ -290,11 +278,10 @@ have been completed.
   behavior on the assembled board.
 - Validate the real current capability, thermal behavior, and fault shutdown path
   under load.
-- Verify the full output-switch / gate path and whether a separate 50%/100%
-  master-switch function is present in the hardware design or still absent.
-- Verify any RF remote hardware path if RF functionality is later required.
-- Cross-check the final PCB netlist/KiCad release against the firmware GPIO map
-  and connector assignments before committing to manufacturing or field release.
+- Verify the full output-switch / gate path and confirm the revised GPIO14 selector routing and connector wiring.
+- Verify GPIO14 selector position mapping and the 50% / 100% gate waveforms.
+- Verify HIRK2-4RD learned-transmitter behavior, distinct ON/OFF buttons, 5 V-to-3.3 V translation, antenna placement and operating range.
+- Cross-check the revised PCB netlist/KiCad release against GPIO5, GPIO11, GPIO14 and the receiver/selector connector assignments before manufacturing or field release.
 
 ---
 

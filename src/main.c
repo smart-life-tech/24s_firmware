@@ -27,6 +27,7 @@
 #include "ina240.h"
 #include "scp_recovery.h"
 #include "third_wire.h"
+#include "rf_remote.h"
 #include "pwm_mode.h"
 #include "mqtt_telemetry.h"
 #include "black_box.h"
@@ -44,6 +45,8 @@ system_state_t g_sys = {
     .output_enable_requested = false,
     .third_wire_high = false,
     .third_wire_valid = false,
+    .power_selector_50pct = true,
+    .power_selector_valid = false,
 };
 
 SemaphoreHandle_t g_state_mutex;
@@ -128,6 +131,7 @@ void app_main(void)
 
     xTaskCreate(scp_recovery_task,   "scp",       4096, NULL, 10, NULL);
     xTaskCreate(third_wire_task,     "third_wire", 4096, NULL, 8, NULL);
+    xTaskCreate(rf_remote_task,      "rf_remote",  3072, NULL, 7, NULL);
     xTaskCreate(cell_monitor_task,   "cell_mon",  8192, NULL, 7, NULL);
     xTaskCreate(mqtt_telemetry_task, "mqtt",      8192, NULL, 6, NULL);
     xTaskCreate(black_box_task,      "blackbox",  4096, NULL, 5, NULL);

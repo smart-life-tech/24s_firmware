@@ -27,6 +27,9 @@ extern char g_device_id[DEVICE_ID_MAX_LEN];
 #define PIN_GATE_CTRL       GPIO_NUM_4
 #define PIN_FAULT_N         GPIO_NUM_6
 #define PIN_THIRD_WIRE      GPIO_NUM_47
+#define PIN_POWER_SELECTOR  GPIO_NUM_14 /* LOW = 50% PWM, HIGH = 100% */
+#define PIN_RF_ON           GPIO_NUM_5  /* HIRK2 O/P1 -> SN74LVC2G14 -> active-LOW input */
+#define PIN_RF_OFF          GPIO_NUM_11 /* HIRK2 O/P2 -> SN74LVC2G14 -> active-LOW input */
 #define PIN_STATUS_LED      GPIO_NUM_NC /* GPIO7 is dedicated to NTC2 on the final PCB; no software LED is placed on this pin */
 #define PIN_LTC_CS          GPIO_NUM_13
 
@@ -104,6 +107,9 @@ typedef enum {
 #define SCP_MONITOR_AFTER_RESTORE_MS 2000
 #define SCP_PROBE_SHORTED_PCT       5
 #define THIRD_WIRE_DEBOUNCE_MS      200
+#define POWER_SELECTOR_DEBOUNCE_MS  50
+#define RF_REMOTE_DEBOUNCE_MS       40
+#define CONTROL_INPUT_POLL_MS       10
 
 /* ================================================================
  *  Shared state types
@@ -161,6 +167,8 @@ typedef struct {
     bool              output_enable_requested;
     bool              third_wire_high;
     bool              third_wire_valid;
+    bool              power_selector_50pct;
+    bool              power_selector_valid;
     bool              fault_active;
     uint32_t          protection_fault_mask;
     uint32_t          ov_mv;
