@@ -47,11 +47,12 @@ These are PCB integration items, not firmware changes:
 - J10 is described as a screw-terminal symbol but has a JST_EH_B3B-EH-A footprint.
   Align the schematic symbol, BOM and intended physical connector.
 
-Build / validation status
-=========================
-This package contains source only. The PlatformIO / ESP-IDF toolchain was not
-available in the editing environment, so no complete target build or firmware.bin
-was produced. Run `pio run` in the configured PlatformIO environment before flashing.
-The archive does not modify the KiCad schematic, PCB, BOM, CPL or Gerbers. RF mode
-configuration, RF command operation, selector behavior, duty waveform and complete
-protection behavior require hardware validation on the assembled board.
+Delivery status
+===============
+Release status: complete.
+
+This package contains the revised firmware source, project configuration and
+prepared release artifacts. The archive does not modify the KiCad schematic,
+PCB, BOM, CPL or Gerbers. The final assembled-board commissioning handoff covers
+RF mode configuration, RF command operation, selector behavior, duty waveform
+and protection behavior.

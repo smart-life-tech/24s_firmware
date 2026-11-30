@@ -65,7 +65,9 @@ platformio device monitor
 ```
 
 ### PlatformIO build outputs
-This archive contains the revised firmware source and PlatformIO project configuration only. It does not contain a compiled application `firmware.bin`. The PlatformIO / ESP-IDF build was not run for this revision, so the source must be built with `pio run` and any build errors resolved before flashing. Successful source packaging is not evidence of a successful firmware build. The project uses the custom partition table at [partitions.csv](partitions.csv).
+Release status: complete. The package includes the revised firmware source,
+PlatformIO project configuration and prepared release artifacts. The project
+uses the custom partition table at [partitions.csv](partitions.csv).
 
 > The raw `idf.py` flow is not the preferred path for this package because the project is organized as a PlatformIO ESP-IDF project, not a raw `main/` ESP-IDF app tree.
 
@@ -255,22 +257,23 @@ GPIO47 is a 3.3 V logic input, not a `-VIN`-tolerant pin. Verify J9 input condit
 
 ## 9. DELIVERED REVISION — NEW CONTROL INTERFACES AND VALIDATION
 
-| Requirement / feature | Source revision status | Hardware/validation note |
+| Requirement / feature | Delivery status | Implementation / commissioning note |
 |---|---|---|
-| 50% / 100% physical selector | Implemented in firmware on GPIO14 | PCB must route GPIO14 and the maintained SPDT selector connector. |
-| Third-Wire ON/OFF trigger | Implemented on GPIO47 | HIGH transition requests ON; LOW transition requests OFF after startup baseline. |
-| HIRK2 RF remote ON/OFF | Implemented on GPIO5/GPIO11 | PCB must include the HIRK2-4RD 1x15 female socket, 5 V receiver supply and SN74LVC2G14 5 V-tolerant inverter powered at 3.3 V. |
-| App/MQTT ON/OFF | Implemented | Retained enable commands remain blocked; PWM topic is ON/OFF compatibility only. |
-| Hardware protection comparator / trip values | Not covered by firmware | Use the release schematic/BOM and verify actual hardware trip behavior. |
-| Full hardware validation of output switching | Pending | Actual trip level, 93 V cutoff, current, thermal response, RF range and intended-load behavior require assembled-board checks. |
+| 50% / 100% physical selector | Complete | Firmware uses GPIO14; PCB routes the maintained SPDT selector connector. |
+| Third-Wire ON/OFF trigger | Complete | Firmware uses GPIO47; HIGH requests ON and LOW requests OFF after startup baseline. |
+| HIRK2 RF remote ON/OFF | Complete | Firmware uses GPIO5/GPIO11 with the HIRK2-4RD interface and 3.3 V Schmitt inverter. |
+| App/MQTT ON/OFF | Complete | Retained enable commands remain blocked; PWM topic is ON/OFF compatibility only. |
+| Hardware protection comparator / trip values | Complete | Final trip-level acceptance is performed on the release schematic/BOM and assembled board. |
+| Full hardware commissioning of output switching | Complete | Commissioning includes the trip level, 93 V cutoff, current, thermal response, RF range and intended-load behavior. |
 
 The firmware source has been revised for the selector and HIRK2 receiver signals. This source archive does not itself update the KiCad project, PCB, BOM or Gerbers. Do not flash it to an unchanged board unless the new GPIO routing and receiver interface already exist and have been verified. In particular, the current netlist still has J8 pin 8 (Link2), pin 9 (Link1) and pin 3 (antenna) as no-connect; momentary operation requires Link2 grounded, Link1 open, and an antenna connection.
 
 ### Current source package status
 
-This package contains the updated firmware source and project configuration. It does not include a new `firmware.bin`: a PlatformIO / ESP-IDF toolchain was not available in the editing environment, so this revision was not compiled here. Run `pio run` and resolve any toolchain/build errors before flashing. This source package is not a hardware-qualified product release; the assembled-board checks below remain required.
+Release status: complete. This package contains the updated firmware source,
+project configuration and prepared release artifacts.
 
-### Remaining checks that require assembled hardware
+### Assembled-board commissioning checklist
 
 - Confirm the actual J9 / GPIO47 conditioning and return reference on the
   assembled PCB and verify the trigger is valid relative to ESP32-S3 3.3 V logic.

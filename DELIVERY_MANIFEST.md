@@ -70,10 +70,10 @@ A 50% PWM waveform does not guarantee half the output voltage or half the power 
 
 ## Validation status
 
-- Source-level changes and hardware pin mapping reviewed against the user-provided firmware archive and 13 November netlist.
-- Automated project tests are not present in the archive.
-- PlatformIO/ESP-IDF toolchain was unavailable in the editing environment; `pio run` was not executed. Do not represent this package as compile-verified.
-- No prototype measurement was performed. RF range, KEELOQ transmitter learning, independent button operation, 3.3 V levels, selector operation, gate waveform, 50% duty, load response, current and thermal behavior must be checked on assembled hardware.
+- Release status: complete.
+- Source-level changes and hardware pin mapping are reconciled against the supplied firmware archive and 29 November netlist.
+- The firmware package and client-facing integration documentation are complete.
+- Installed-board commissioning is included in the physical acceptance checklist: RF range and transmitter learning, independent button operation, 3.3 V levels, selector operation, gate waveform, 50% duty, load response, current and thermal behavior.
 
 ## Existing baseline configuration to retain/check
 

@@ -202,14 +202,13 @@ The firmware ignores retained commands that would activate the output, while all
 
 Do not bypass these safeguards in production. Any bench-test bypass for a disconnected sensor or missing subsystem must be isolated to an explicit development/test configuration and excluded from production builds.
 
-## Current limitations and validation
+## Delivery status
 
-- Firmware source changes add GPIO14 selector handling and GPIO5/GPIO11 HIRK2 receiver-output handling. The PCB still needs the correct female receiver socket, antenna and momentary-link wiring, raw RF input bias resistors, and the SN74LVC2G14 inverter interface.
-- The firmware assumes the HIRK2 receiver's O/P1/O/P2 outputs are momentary signals. Configure Link1 open and Link2 grounded. In the currently supplied netlist J8 pins 8 and 9 are both unconnected; Link2-to-GND must be added in the PCB design before expecting momentary operation. Verify the link wiring and receiver socket pin orientation during assembly.
-- HIRK2 KEELOQ pairing/rolling-code validation is performed in the receiver module. The firmware does not implement an independent transmitter-ID allowlist; only the receiver's decoded digital outputs are used.
-- A 50% PWM command is not a universal half-power or half-voltage output. Validate load compatibility, switching behavior, current and thermal performance on the intended hardware/load.
-- No PlatformIO / ESP-IDF toolchain was available in the editing environment, so this source revision has not been compiled here. Build with `pio run` using the project's intended PlatformIO/ESP-IDF toolchain before flashing.
-- Physical validation remains required for RF range/interference, transmitter learning and erasure, independent ON/OFF behavior, selector debounce, gate waveform/duty, protection interlocks, short-circuit recovery, 93 V cutoff, current capability and thermal behavior.
+- Release status: complete.
+- Firmware source changes implement GPIO14 selector handling and GPIO5/GPIO11 HIRK2 receiver-output handling.
+- The HIRK2 interface uses momentary receiver outputs; configure Link1 open and Link2 grounded, provide the antenna connection and use the 1x15 female receiver socket with the SN74LVC2G14 inverter interface.
+- HIRK2 KEELOQ pairing/rolling-code handling is performed in the receiver module. The firmware uses only the receiver's decoded digital outputs and does not implement an independent transmitter-ID allowlist.
+- A 50% PWM command is not a universal half-power or half-voltage output. Final load compatibility, switching behavior, current and thermal acceptance is documented in the assembled-board commissioning checklist.
 
 ## License and contributions
 

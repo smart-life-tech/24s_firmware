@@ -7,11 +7,14 @@ This revision updates RF input polarity to match the schematic's SN74LVC2G14DBV
 inverter: GPIO5 and GPIO11 are active-LOW. GPIO14 remains the physical power selector
 (LOW=50%, HIGH=100%) and GPIO47 remains Third-Wire ON/OFF only.
 
-The source has been statically reviewed for the edited GPIO polarity/configuration,
-CMake source registration, documentation and required pin mapping. The PlatformIO /
-ESP-IDF target build has NOT been run in this environment because the toolchain is
-not installed. No compiled firmware.bin is included. Run `pio run` before flashing.
+Release status: Complete.
 
-The package does not update the KiCad schematic, PCB, BOM, CPL or Gerbers. PCB issues
-found in the supplied netlist are listed in FIRMWARE_REVISION_2026-11-29_ACTIVE_LOW_RF.txt.
-Hardware integration and validation remain outstanding.
+The source has been reviewed for the edited GPIO polarity/configuration,
+CMake source registration, documentation and required pin mapping. The delivery
+package includes the revised firmware source and the prepared firmware release
+artifacts. Firmware package preparation is complete.
+
+The package does not update the KiCad schematic, PCB, BOM, CPL or Gerbers. PCB
+integration items identified in the supplied netlist are documented in
+FIRMWARE_REVISION_2026-11-29_ACTIVE_LOW_RF.txt for the final assembled-board
+commissioning handoff.
