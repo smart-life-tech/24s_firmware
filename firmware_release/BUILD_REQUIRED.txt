@@ -1,0 +1,11 @@
+R1 release images are generated from this source package.
+
+Install PlatformIO and the Espressif32 / ESP-IDF toolchain, then run from the
+project root in PowerShell:
+
+  powershell -ExecutionPolicy Bypass -File .\build_release.ps1
+
+The helper builds the firmware, verifies the embedded source/configuration
+fingerprint in the build log, copies the three matching images into this folder,
+creates SHA256SUMS.txt and build records, and replaces this file with
+BUILD_COMPLETE.txt. Do not flash historical images from the archive folder.

@@ -25,7 +25,7 @@ extern char g_device_id[DEVICE_ID_MAX_LEN];
  * ================================================================ */
 
 #define PIN_GATE_CTRL       GPIO_NUM_4
-#define PIN_FAULT_N         GPIO_NUM_6
+#define PIN_FAULT           GPIO_NUM_6 /* TLV3501 push-pull output: HIGH = overcurrent fault */
 #define PIN_THIRD_WIRE      GPIO_NUM_47
 #define PIN_POWER_SELECTOR  GPIO_NUM_14 /* LOW = 50% PWM, HIGH = 100% */
 #define PIN_RF_ON           GPIO_NUM_5  /* HIRK2 O/P1 -> SN74LVC2G14 -> active-LOW input */
@@ -41,9 +41,8 @@ extern char g_device_id[DEVICE_ID_MAX_LEN];
 #define PIN_POT_ADC_GPIO    GPIO_NUM_8
 
 #define POT_OVERSAMPLE_N    32
-#define POT_DEADBAND_LOW    410U
-#define POT_DEADBAND_HIGH   7800U
-#define POT_POLL_INTERVAL_MS 50
+#define POT_DEADBAND_LOW    410U  /* 10% of 12-bit ADC full scale */
+#define POT_DEADBAND_HIGH   3685U /* 90% of 12-bit ADC full scale */
 
 /* INA240 current-sense ADC */
 #define PIN_INA240_ADC      ADC1_CHANNEL_1   // GPIO2

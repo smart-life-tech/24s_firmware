@@ -1,0 +1,31 @@
+# ESP-IDF component definition for the 24S SmartHub firmware
+idf_component_register(
+    SRCS
+        "main.c"
+        "hardware_init.c"
+        "ltc6811.c"
+        "scp_recovery.c"
+        "third_wire.c"
+        "rf_remote.c"
+        "pwm_mode.c"
+        "subsystems.c"
+        "ina240.c"
+        "black_box.c"
+        "mqtt_telemetry.c"
+        "wifi_manager.c"
+    INCLUDE_DIRS "."
+    REQUIRES
+        driver
+        esp_wifi
+        esp_event
+        esp_netif
+        esp_hw_support
+        mqtt
+        nvs_flash
+        esp_adc
+        spi_flash
+        json
+        esp_timer
+        lwip
+        freertos
+)

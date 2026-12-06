@@ -1,0 +1,50 @@
+24S SmartHub — Firmware Control Interface Revision
+Date: 22 November 2026
+
+
+
+Changes
+=======
+1. GPIO14 is now the maintained physical power-mode selector:
+   LOW = 50% PWM at 20 kHz; HIGH = 100% continuous gate command.
+   Selector debounce: 50 ms.
+
+2. GPIO47 is now an ON/OFF input only:
+   Debounced transition HIGH requests ON; transition LOW requests OFF.
+   Initial level is baselined at boot and does not auto-enable the output.
+   Third-Wire debounce: 200 ms.
+
+3. Added HIRK2 receiver output handling:
+   HIRK2-4RD O/P1 (module pin 12) -> buffered 3.3 V GPIO5 -> ON request.
+   HIRK2-4RD O/P2 (module pin 15) -> buffered 3.3 V GPIO11 -> OFF request.
+   The current PCB uses SN74LVC2G14 inversion: GPIO5/GPIO11 are active-LOW and assertion-edge triggered, with 40 ms debounce.
+   OFF takes priority if both button outputs are active.
+
+4. App/MQTT remains ON/OFF only:
+   cmd/gate ON/OFF sets the shared output request.
+   Legacy cmd/pwm zero means OFF; nonzero means ON.
+   Neither command changes the physical selector's 50%/100% mode.
+
+5. Existing boot safe-state and protection logic are retained:
+   Output starts OFF. Held Third-Wire/RF inputs at reset are baselined, not
+   treated as fresh activation commands. Faults inhibit activation. The 5%
+   short-circuit recovery probe is retained, and successful recovery restores
+   the currently selected 50% or 100% operating mode.
+
+6. MQTT telemetry adds:
+   power_mode = 50_PERCENT / 100_PERCENT / UNKNOWN
+   selected_power_duty_percent = 50 / 100 / 0
+
+Required PCB integration
+========================
+- Route GPIO14 to the physical SPDT selector (LOW=GND selects 50%; HIGH=3.3 V selects 100%). The current schematic has a 10 kΩ pull-down R32.
+- Route HIRK2 O/P1/O/P2 through a dual Schmitt inverter SN74LVC2G14 powered at 3.3 V;
+  do not connect 5 V receiver outputs directly to ESP32-S3 pins.
+- Route inverted (active-LOW) outputs to GPIO5 and GPIO11.
+- Provide a 1x15, 2.54 mm female socket for the through-hole HIRK2-4RD module,
+  5 V receiver power, ground and antenna connection.
+- Configure HIRK2 Link1 open and Link2 grounded for momentary outputs.
+- Pair the approved FOBLOQA-4T2 transmitter with the receiver using its
+  on-board learn switch.
+
+

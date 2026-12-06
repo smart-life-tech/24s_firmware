@@ -1,0 +1,5 @@
+.pio/
+.vscode/
+__pycache__/
+*.py[cod]
+nvs_*.bin

@@ -35,6 +35,13 @@
 
 static const char *TAG = "MAIN";
 
+#ifndef FW_RELEASE_ID
+#define FW_RELEASE_ID "UNSTAMPED-DEVELOPMENT-BUILD"
+#endif
+#ifndef FW_SOURCE_SHA256
+#define FW_SOURCE_SHA256 "UNSTAMPED"
+#endif
+
 system_state_t g_sys = {
     .gate_state       = GATE_OFF,
     .op_mode          = MODE_OFF,
@@ -117,6 +124,8 @@ static esp_err_t run_boot_sequence(void)
 
 void app_main(void)
 {
+    ESP_LOGI(TAG, "Firmware release: %s", FW_RELEASE_ID);
+    ESP_LOGI(TAG, "Firmware source/config SHA256: %s", FW_SOURCE_SHA256);
     g_state_mutex = xSemaphoreCreateMutex();
 
     if (run_boot_sequence() != ESP_OK) {

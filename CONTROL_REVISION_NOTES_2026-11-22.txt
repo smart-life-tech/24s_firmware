@@ -1,5 +1,8 @@
-24S SmartHub — Firmware Control Interface Revision
+24S SmartHub — Historical Firmware Control Interface Baseline
 Date: 22 November 2026
+
+This is the historical control-interface baseline. The current implementation
+and release truth are defined by README.md and the 6 December R1 revision notes.
 
 
 
@@ -42,7 +45,9 @@ Required PCB integration
   do not connect 5 V receiver outputs directly to ESP32-S3 pins.
 - Route inverted (active-LOW) outputs to GPIO5 and GPIO11.
 - Provide a 1x15, 2.54 mm female socket for the through-hole HIRK2-4RD module,
-  5 V receiver power, ground and antenna connection.
+  5 V receiver power and ground. The antenna lead attaches directly to HIRK2
+  module pin 3 (ANT); J8 socket position 3 is intentionally not routed to a
+  PCB antenna net or separate antenna connector.
 - Configure HIRK2 Link1 open and Link2 grounded for momentary outputs.
 - Pair the approved FOBLOQA-4T2 transmitter with the receiver using its
   on-board learn switch.

@@ -1,8 +1,8 @@
 /**
- * scp_recovery.c — Hardware Short-Circuit Protection + Auto-Recovery
+ * scp_recovery.c — Hardware Overcurrent/Short-Circuit Protection + Auto-Recovery
  *
  * Hardware protection remains in the TLV3501 → ISO5451DW path. Firmware observes
- * FAULT_N, logs the event, waits 10 s, applies a 5% probe when appropriate, and
+ * the active-HIGH TLV3501 FAULT output, logs the event, waits 10 s, applies a 5% probe when appropriate, and
  * restores the prior output mode only when all other protection conditions are safe.
  */
 
@@ -30,11 +30,17 @@ static QueueHandle_t scp_evt_queue;
 static int64_t trip_times_us[SCP_MAX_RETRIES];
 static uint32_t trip_count_total = 0U;
 
-static void IRAM_ATTR fault_n_isr_handler(void *arg)
+static void IRAM_ATTR fault_isr_handler(void *arg)
 {
     (void)arg;
     uint8_t evt = SCP_EVT_FAULT;
     if (scp_evt_queue) xQueueSendFromISR(scp_evt_queue, &evt, NULL);
+}
+
+static bool fault_is_active(void)
+{
+    /* GPIO read errors are treated as active to preserve fail-safe shutdown. */
+    return gpio_get_level(PIN_FAULT) != 0;
 }
 
 static void gate_disable(void)
@@ -94,15 +100,15 @@ void scp_recovery_task(void *arg)
         return;
     }
 
-    esp_err_t err = gpio_isr_handler_add(PIN_FAULT_N, fault_n_isr_handler, NULL);
+    esp_err_t err = gpio_isr_handler_add(PIN_FAULT, fault_isr_handler, NULL);
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "FAULT_N ISR registration failed: %s", esp_err_to_name(err));
+        ESP_LOGE(TAG, "FAULT ISR registration failed: %s", esp_err_to_name(err));
     }
 
-    if (gpio_get_level(PIN_FAULT_N) == 0) {
+    if (fault_is_active()) {
         uint8_t evt = SCP_EVT_FAULT;
         xQueueSend(scp_evt_queue, &evt, 0);
-        ESP_LOGW(TAG, "FAULT_N already low at startup");
+        ESP_LOGW(TAG, "FAULT already HIGH at startup");
     }
 
     xSemaphoreTake(g_state_mutex, portMAX_DELAY);
@@ -184,7 +190,7 @@ void scp_recovery_task(void *arg)
 
                     black_box_write_recovery_attempt(retry_count, abs_probe);
 
-                    if (abs_probe > probe_threshold || gpio_get_level(PIN_FAULT_N) == 0) {
+                    if (abs_probe > probe_threshold || fault_is_active()) {
                         gate_disable();
                         xQueueReset(scp_evt_queue);
                         mqtt_publish_fault("PROBE_SHORTED", probe_current);
@@ -225,7 +231,7 @@ void scp_recovery_task(void *arg)
                     retrip = true;
                     break;
                 }
-                if (gpio_get_level(PIN_FAULT_N) == 0) {
+                if (fault_is_active()) {
                     uint8_t evt = SCP_EVT_FAULT;
                     xQueueSend(scp_evt_queue, &evt, 0);
                     retrip = true;

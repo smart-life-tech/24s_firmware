@@ -68,12 +68,16 @@ static esp_err_t init_gpio(void)
     err = gpio_config(&rf_cfg);
     if (err != ESP_OK) return err;
 
+    /* TLV3501 is wired non-inverting for the current-sense trip: its push-pull
+     * FAULT output is LOW in the normal state and HIGH when the threshold is
+     * exceeded. The pull-up makes an unpowered/open comparator interface fail
+     * safe by inhibiting the gate until the hardware output is valid. */
     gpio_config_t fault_cfg = {
-        .pin_bit_mask = (1ULL << PIN_FAULT_N),
+        .pin_bit_mask = (1ULL << PIN_FAULT),
         .mode         = GPIO_MODE_INPUT,
         .pull_up_en   = GPIO_PULLUP_ENABLE,
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type    = GPIO_INTR_NEGEDGE,
+        .intr_type    = GPIO_INTR_POSEDGE,
     };
     err = gpio_config(&fault_cfg);
     if (err != ESP_OK) return err;
@@ -163,6 +167,8 @@ static esp_err_t init_adc(void)
     err = adc1_config_channel_atten(PIN_NTC_4, ADC_ATTEN_DB_11);
     if (err != ESP_OK) return err;
     err = adc1_config_channel_atten(PIN_INA240_ADC, ADC_ATTEN_DB_11);
+    if (err != ESP_OK) return err;
+    err = adc1_config_channel_atten(PIN_POT_ADC_CH, ADC_ATTEN_DB_11);
     if (err != ESP_OK) return err;
 
     /* esp_adc_cal_characterize() returns a calibration source enum, not ESP_OK. */

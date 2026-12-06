@@ -126,12 +126,15 @@ static esp_err_t hdr_read(void)
         return ESP_OK;
     }
 
+    /* bb_hdr_slot always denotes the NEXT slot to write, not the slot
+     * containing the selected header. On reboot, target the older/alternate
+     * slot so a power interruption cannot erase the only newest valid header. */
     if (va && (!vb || a.sequence >= b.sequence)) {
         bb_hdr = a;
-        bb_hdr_slot = 0U;
+        bb_hdr_slot = 1U;
     } else {
         bb_hdr = b;
-        bb_hdr_slot = 1U;
+        bb_hdr_slot = 0U;
     }
     return ESP_OK;
 }
@@ -263,17 +266,18 @@ static void bb_upload_task(void *arg)
 
         xSemaphoreTake(bb_mutex, portMAX_DELAY);
         if (upload_ok && bb_hdr.sequence == sequence_before && bb_hdr.count == count) {
-            esp_err_t erase_err = erase_all_record_sectors();
-            if (erase_err == ESP_OK) {
-                bb_hdr.magic = BB_MAGIC;
-                bb_hdr.sequence = sequence_before;
-                bb_hdr.write_idx = 0U;
-                bb_hdr.count = 0U;
-                if (hdr_write() != ESP_OK) {
-                    ESP_LOGW(TAG, "Black Box header reset failed after upload");
-                }
-            } else {
-                ESP_LOGW(TAG, "Black Box clear erase failed: %s", esp_err_to_name(erase_err));
+            /* Commit the empty ring metadata before any sector is reused. The
+             * next write erases its destination sector at the sector boundary.
+             * A reset during this header update leaves the previous valid header
+             * in the alternate slot; a reset after it cannot expose stale records. */
+            bb_header_t previous_header = bb_hdr;
+            bb_hdr.magic = BB_MAGIC;
+            bb_hdr.sequence = sequence_before + 1U;
+            bb_hdr.write_idx = 0U;
+            bb_hdr.count = 0U;
+            if (hdr_write() != ESP_OK) {
+                bb_hdr = previous_header;
+                ESP_LOGW(TAG, "Black Box empty-header commit failed; uploaded records retained");
             }
         }
         xSemaphoreGive(bb_mutex);
@@ -302,9 +306,11 @@ void black_box_init(void)
         return;
     }
 
-    if (bb_partition->erase_size < BB_HEADER_SLOT_SIZE ||
+    if (bb_partition->erase_size != BB_HEADER_SLOT_SIZE ||
         (BB_RECORD_DATA_OFFSET + BB_RECORD_DATA_SIZE) > bb_partition->size) {
-        ESP_LOGE(TAG, "Black Box partition too small: %u bytes", (unsigned)bb_partition->size);
+        ESP_LOGE(TAG, "Black Box requires 4 KiB erase sectors and at least %u bytes; partition is %u bytes with %u-byte erase sectors",
+                 (unsigned)(BB_RECORD_DATA_OFFSET + BB_RECORD_DATA_SIZE),
+                 (unsigned)bb_partition->size, (unsigned)bb_partition->erase_size);
         bb_partition = NULL;
         return;
     }
@@ -344,8 +350,10 @@ static void bb_write_record(uint16_t event_type, int32_t current_ma,
 
     xSemaphoreTake(bb_mutex, portMAX_DELAY);
 
-    if (bb_hdr.count >= BB_MAX_RECORDS &&
-        (bb_hdr.write_idx % BB_RECORDS_PER_SECTOR) == 0U) {
+    /* Erase a sector whenever the write pointer enters it. This covers both
+     * normal first-time filling and wraparound after the 500-record capacity or
+     * an upload-clear operation. Erase happens before the new record is written. */
+    if ((bb_hdr.write_idx % BB_RECORDS_PER_SECTOR) == 0U) {
         if (erase_record_sector(bb_hdr.write_idx / BB_RECORDS_PER_SECTOR) != ESP_OK) {
             ESP_LOGE(TAG, "Black Box sector erase failed at idx %u", bb_hdr.write_idx);
             xSemaphoreGive(bb_mutex);

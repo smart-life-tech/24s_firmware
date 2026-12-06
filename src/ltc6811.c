@@ -548,7 +548,7 @@ bool ltc6811_protection_conditions_clear(void)
     pack_v = g_sys.pack_voltage_mv;
     xSemaphoreGive(g_state_mutex);
 
-    if (gpio_get_level(PIN_FAULT_N) == 0) return false;
+    if (gpio_get_level(PIN_FAULT) != 0) return false; /* HIGH = hardware trip or invalid read */
     if (pack_v >= PACK_CUTOFF_MV) return false;
 
     int32_t current_ma = ina240_read_current_ma();

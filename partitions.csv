@@ -9,4 +9,4 @@ black_box,data, 0x40,     0x190000, 0x80000,
 # plus 8 record sectors (32 KiB) for the 500-record circular log.
 # Remaining partition space is reserved for future log expansion.
 storage,  data, nvs,      0x210000, 0x6000,
-# Remaining space for OTA or future use
+# No OTA application slot is defined in this layout; remaining flash is unallocated.

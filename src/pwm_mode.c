@@ -51,7 +51,7 @@ void pwm_stop(void)
 }
 
 
-uint32_t pot_read_duty_pct(void)
+uint32_t pot_read_position_pct(void)
 {
     
     uint32_t accumulator = 0U;
@@ -60,7 +60,7 @@ uint32_t pot_read_duty_pct(void)
         int raw = adc1_get_raw(PIN_POT_ADC_CH);
         if (raw < 0) {
             
-            ESP_LOGW(TAG, "pot_read_duty_pct: adc1_get_raw error sample %d", i);
+            ESP_LOGW(TAG, "pot_read_position_pct: adc1_get_raw error sample %d", i);
             raw = 0;
         }
         accumulator += (uint32_t)raw;
@@ -68,40 +68,20 @@ uint32_t pot_read_duty_pct(void)
 
     uint32_t adc_avg = accumulator >> 5;
 
-    uint32_t duty_pct;
+    uint32_t position_pct;
 
     if (adc_avg <= POT_DEADBAND_LOW) {
-        duty_pct = 0U;
-
+        position_pct = 0U;
     } else if (adc_avg >= POT_DEADBAND_HIGH) {
-        duty_pct = 100U;
-
+        position_pct = 100U;
     } else {
-       
-        uint32_t span      = POT_DEADBAND_HIGH - POT_DEADBAND_LOW; 
+        uint32_t span = POT_DEADBAND_HIGH - POT_DEADBAND_LOW;
         uint32_t numerator = (adc_avg - POT_DEADBAND_LOW) * 100UL;
-        duty_pct           = numerator / span;
-
-        if (duty_pct > 100U) duty_pct = 100U;
-        if (duty_pct < 1U)   duty_pct = 1U;
+        position_pct = numerator / span;
+        if (position_pct > 100U) position_pct = 100U;
     }
 
-    ESP_LOGD(TAG, "pot: adc_avg=%u  duty=%u%%", adc_avg, duty_pct);
-    return duty_pct;
+    ESP_LOGD(TAG, "potentiometer: adc_avg=%u position=%u%%", adc_avg, position_pct);
+    return position_pct;
 }
 
-
-void pwm_apply_pot(void)
-{
-    uint32_t duty = pot_read_duty_pct();
-
-    if (xSemaphoreTake(g_state_mutex, pdMS_TO_TICKS(10)) == pdTRUE) {
-        g_sys.pwm_duty_pct = duty;
-        xSemaphoreGive(g_state_mutex);
-        third_wire_refresh_output();
-    } else {
-        ESP_LOGW(TAG, "pwm_apply_pot: state mutex timeout; "
-                      "duty=%u%% applied, g_sys.pwm_duty_pct not updated this cycle",
-                 (unsigned)duty);
-    }
-}
