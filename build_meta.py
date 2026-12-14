@@ -31,8 +31,8 @@ for source_file in sorted(set(INPUTS)):
 
 source_digest = hasher.hexdigest()
 env.Append(CPPDEFINES=[
-    ("FW_RELEASE_ID", '"' + RELEASE_ID + '"'),
-    ("FW_SOURCE_SHA256", '"' + source_digest + '"'),
+    ("FW_RELEASE_ID", env.StringifyMacro(RELEASE_ID)),
+    ("FW_SOURCE_SHA256", env.StringifyMacro(source_digest)),
 ])
 print("24S SmartHub release: " + RELEASE_ID)
 print("24S SmartHub source/config SHA256: " + source_digest)
